@@ -295,7 +295,28 @@ section{width:100%;padding-left:clamp(12px,3.5vw,24px);padding-right:clamp(12px,
   html,body,#page{overflow-x:clip}
 }
 
+/* Text-free, minimal downward-scroll indicator */
+#pullCue{position:fixed;z-index:30;left:50%;bottom:calc(17px + env(safe-area-inset-bottom));width:34px;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:1px solid rgba(104,115,78,.24);border-radius:18px;background:rgba(248,247,239,.68);box-shadow:0 5px 20px rgba(52,58,43,.08);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .35s,transform .35s,visibility .35s;pointer-events:none}
+#pullCue.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#pullCue .pullArrow{display:block;width:10px;height:10px;border-right:1.6px solid #68734e;border-bottom:1.6px solid #68734e;transform:rotate(45deg);animation:pullNudge 1.25s ease-in-out infinite}
+#pullCue .pullArrow:nth-child(2){margin-top:-3px;animation-delay:.13s}
+@keyframes pullNudge{0%,100%{translate:0 -2px;opacity:.38}55%{translate:0 4px;opacity:1}}
+@media(prefers-reduced-motion:reduce){#pullCue .pullArrow{animation:none}}
+
+/* Countdown typography: clearer and comfortably readable on every screen */
+.cdt{font-size:clamp(1.05rem,4.2vw,1.28rem);line-height:1.8;margin:16px 0 10px}
+.cd{direction:ltr;gap:clamp(6px,2vw,10px);width:min(100%,390px)}
+.cd div{min-width:0;flex:1 1 0;padding:13px 5px 10px}
+.cd b{font-size:clamp(1.65rem,6.6vw,2.15rem);line-height:1.25}
+.cd span{display:block;font-size:clamp(.8rem,3vw,.95rem);line-height:1.6;margin-top:4px}
+@media(max-width:360px){
+  .cd{gap:5px}
+  .cd div{flex-basis:0;padding:11px 3px 9px}
+  .cd b{font-size:clamp(1.5rem,6.2vw,1.75rem)}
+  .cd span{font-size:.76rem}
+}
 </style></head><body class="lock"><div id="prog"></div>
+<div id="pullCue" aria-hidden="true"><span class="pullArrow"></span><span class="pullArrow"></span></div>
 <div id="bgphoto"></div>
 <video id="bgvideo" autoplay muted loop playsinline preload="auto"><source src="media/bg.mp4" type="video/mp4"></video>
 <div id="veil"></div><div id="mesh"></div><canvas id="fx"></canvas><div id="frame"></div>
@@ -452,6 +473,27 @@ add(document.querySelector('.fb img').src);add(document.querySelector('.vph img'
 for(var gi=1;gi<=8;gi++){var pg=new Image();pg.onload=function(){add(this.src)};pg.src='media/g'+gi+'.jpg'}
 gal.onclick=function(){show((ci+1)%ims.length)};var tx=0;gal.addEventListener('touchstart',function(e){tx=e.touches[0].clientX},{passive:true});gal.addEventListener('touchend',function(e){if(tx-e.changedTouches[0].clientX>40)show((ci+1)%ims.length)},{passive:true});
 setInterval(function(){show((ci+1)%ims.length)},3800);
+/* Show the hint whenever more page content is available below. */
+var pullCue=$('pullCue'),pullTimer=0;
+function updatePullCue(){
+  if(!pullCue||!document.body.classList.contains('read'))return;
+  var maxScroll=document.documentElement.scrollHeight-window.innerHeight;
+  var canGoDown=maxScroll>24&&window.scrollY<maxScroll-28;
+  pullCue.classList.toggle('show',canGoDown);
+}
+function schedulePullCue(){
+  if(!pullCue||!document.body.classList.contains('read'))return;
+  pullCue.classList.remove('show');
+  clearTimeout(pullTimer);
+  pullTimer=setTimeout(updatePullCue,850);
+}
+window.addEventListener('scroll',schedulePullCue,{passive:true});
+window.addEventListener('resize',schedulePullCue,{passive:true});
+/* First cue appears after the invitation cover has opened. */
+var cueObserver=new MutationObserver(function(){
+  if(document.body.classList.contains('read')){clearTimeout(pullTimer);pullTimer=setTimeout(updatePullCue,500);cueObserver.disconnect()}
+});
+cueObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
 /* falling petals + sparkles */
 var c=$('fx'),x=c.getContext('2d'),W,H,P=[];
 function rs(){W=c.width=innerWidth;H=c.height=innerHeight}rs();addEventListener('resize',rs);
